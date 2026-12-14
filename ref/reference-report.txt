@@ -1,0 +1,16 @@
+file: /Users/sgune/Downloads/muzak.mp3
+duration: 6.0s @ 44100 Hz
+peak 0.75 dBFS | rms -16.4 dBFS | LUFS -14.47 | crest 17.15 dB
+tilt -3.77 dB/oct | centroid 663.3 Hz
+side/mid -11.97 dB | corr 0.882
+onsets 26 | attack med 10.98 ms | decay(-20dB) med 200.5 ms
+octave bands (dB rel. total):
+       20-60 Hz:  -5.85
+      60-120 Hz:  -6.44
+     120-250 Hz:  -6.62
+     250-500 Hz: -11.55
+    500-1000 Hz: -12.40
+   1000-2000 Hz: -14.48
+   2000-4000 Hz: -16.22
+   4000-8000 Hz: -14.90
+  8000-16000 Hz: -17.26

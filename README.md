@@ -1,2 +1,137 @@
 # drum-reference
-Giving a sample and getting a reference drum sound to match tone of your favourite drummer.
+
+Giving a sample and getting a reference drum sound to match the tone of your favourite drummer.
+
+> Proof of concept: a closed-loop REAPER pipeline that programmatically applies an
+> EQ/comp drum-mix chain to an SSD5 multitrack project, renders it headlessly, and
+> numerically drives the result toward a reference drum recording.
+> Raw audio (`*.wav`, `*.mp3`, …) and REAPER projects are intentionally **not**
+> committed (see `.gitignore`); keep your reference clip and renders locally.
+
+## Layout
+
+```
+scripts/
+  gh-tone-chain.lua    ReaScript: (re)builds the whole chain from tables
+  tune.py              closed loop: chain -> render -> measure -> adjust -> repeat
+  analyze.py           audio profile + comparison (bands, tilt, stereo, transients)
+  match_eq.lua         state file written by tune.py (9 bus EQ gains, limiter drive)
+  _cli_quit.lua        helper used by headless runs only
+  dev/                 probes used to map ReaPlugs normalized params -> real units
+ref/
+  reference-report.txt measured profile of the reference clip
+  reference.json       same, machine-readable
+scratch/
+  tune.log             iteration log of the validated scratch run
+  tuned-match_eq.lua   bus-EQ state from that run
+```
+
+Local-only (gitignored): `gh-tone.RPP` (REAPER project with the SSD5 groove),
+`render/*.wav`, `scratch/ab-dry.wav` / `scratch/ab-tuned.wav`, `.venv/`.
+
+## Signal flow in the project
+
+```
+Drums (SSD5, 48ch, no master send)
+  └─ ch pairs -> Kick in/out, Snare Dir/Top/Btm/Rng, Tom 10/12/14/16,
+     HH, Ride, Overheads, OH Room, OH Room B, SLR   (each: ReaEQ -> ReaComp)
+        └─ post-fader send -> DRUM BUS
+DRUM BUS: 4x ReaEQ (match EQ, 9 bands) -> ReaComp (glue 2:1) -> ReaLimit -> master
+```
+
+First-pass per-track design lives in `scripts/gh-tone-chain.lua` (edit there):
+HP on everything (kick 30/45 Hz, snare 95–300 Hz, toms 55–90 Hz, cymbals
+380–450 Hz, OH 150 Hz, rooms 200–250 Hz); kick +2.5 dB @ 62 Hz, −4 dB @ 330 Hz,
++4 dB @ 4.2 kHz; snare top +2.5 @ 190, −3.5 @ 480, +3.5 @ 3.2 k, +2.5 dB shelf
+@ 9 k, 4:1 comp; toms +2 body / −3 box / +2 attack; rooms boosted (+2 / +1.5 /
++1 dB) and compressed 4:1; overheads −1.5 dB.
+
+## How it runs
+
+REAPER is driven entirely from the command line: Lua scripts passed as extra
+arguments (`REAPER -nosplash proj.rpp script.lua ...`), then a headless render
+with `-renderproject`. No GUI clicking required.
+
+1. Open your REAPER project, load an SSD5 groove, drag it in, save.
+2. Render (project is preset to `render/gh-tone-mix.wav`, WAV 24-bit).
+3. Run the loop (REAPER closed):
+
+   ```
+   cd scripts
+   ../.venv/bin/python tune.py ../gh-tone.RPP /path/to/reference.mp3 ../render/gh-tone-mix.wav
+   ```
+
+   Re-running `tune.py` re-applies the whole chain, so edits to the per-track
+   table in `gh-tone-chain.lua` take effect on the next pass. `gh-tone-chain.lua`
+   can also be run from REAPER's Actions window (saves in place, does not quit).
+
+Single-shot analysis:
+
+```
+.venv/bin/python scripts/analyze.py compare <candidate.wav> <reference.mp3>
+```
+
+Requires Python 3.11+ with `numpy scipy librosa soundfile pyloudnorm lupa`
+(e.g. `uv venv && uv pip install numpy scipy librosa soundfile pyloudnorm lupa`).
+
+## Closed-loop tuning — validated run
+
+`tune.py` writes `match_eq.lua`, runs `gh-tone-chain.lua` headless, renders the
+project, profiles the mix against the reference, moves the 9 bus EQ gains by
+the negative of the band residuals and the ReaLimit threshold by the LUFS
+error, and repeats. On the template's SSD5 groove vs. a 6 s reference drum loop
+(`scratch/tune.log`):
+
+| iter | worst band residual | LUFS (ref −14.47) | crest (ref 17.1) | side/mid (ref −12.0) |
+|-----:|--------------------:|------------------:|-----------------:|---------------------:|
+| 1 | 7.78 dB | −24.67 | 24.9 | −20.5 |
+| 2 | 3.18 dB | −16.47 | 21.1 | −14.6 |
+| 3 | 1.46 dB | −15.64 | 20.1 | −13.4 |
+| 4 | 0.86 dB | −15.22 | 19.5 | −13.0 |
+| 5 | 0.57 dB | −15.00 | 19.4 | −13.1 |
+
+Tuner constants (`tune.py`): 8 max iterations, 1.5 dB band tol, 0.7 dB LUFS
+tol, ±14 dB band-gain clamp, 0.9 damping, limiter threshold clamp −26…−0.1 dB.
+
+## Using a different reference
+
+Nothing is tied to one reference; the clip is profiled fresh on every run. Any
+format soundfile decodes works (wav/mp3/flac/ogg; convert m4a/aac first):
+
+```
+tune.py ../gh-tone.RPP /path/to/other-reference.wav ../render/gh-tone-mix.wav
+```
+
+Reference length: use a steady **8–16 s** loop (2–4 bars repeated) containing
+all the kit elements you care about, no fills/crashes as outliers, leading
+silence trimmed. `tune.py` warns below 4 s, above 60 s, or under 12 onsets
+(short clips make the spectrum/onsets/LUFS noisy or undefined; long clips
+average over intro/verse/fills).
+
+Limits worth knowing:
+- The loop fits **spectrum** (9 octave band gains) and **loudness** (limiter
+  threshold) — nothing else. It can tighten dynamics but cannot add them back;
+  against a very dynamic reference loosen the per-track ReaComp ratios in
+  `gh-tone-chain.lua` first.
+- Full-mix references still converge on band energy, but the EQ is then
+  imitating melodic instruments with drums — fine as a tone target, odd as a mix.
+- Reference must be stereo and at least ~0.4 s long (LUFS gating).
+- Side/mid and attack/decay are measured and reported but not driven by the
+  loop; widen with room tracks / M-S tooling by hand.
+
+## Reference profile (6 s drum loop)
+
+`ref/reference-report.txt`: LUFS −14.47, crest 17.15 dB, tilt −3.77 dB/oct,
+centroid 663 Hz, side/mid −11.97 dB, corr 0.88, decay(−20 dB) ~200 ms,
+bands (dB rel. total): −5.9 / −6.4 / −6.6 / −11.6 / −12.4 / −14.5 / −16.2 / −14.9 / −17.3.
+Reads as a dense, bright, heavily compressed loop with a strong room tail.
+
+## Caveats
+
+- EQ/comp/limiting reaches the tonal *family* of the reference, not "sounds
+  identical". Kit, samples, bleed and performance live inside SSD5 and are not
+  reachable from ReaScript.
+- The spectral match is a bus-level fit; per-track moves are a design choice
+  and mostly matter once a real groove is playing.
+- Measurement cannot hear; verify A/B by ear before trusting the last dB.
+

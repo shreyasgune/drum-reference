@@ -1,0 +1,32 @@
+# --- audio binaries: never commit raw audio ---
+*.wav
+*.wave
+*.mp3
+*.flac
+*.aif
+*.aiff
+*.aifc
+*.m4a
+*.aac
+*.ogg
+*.oga
+*.opus
+*.wma
+*.caf
+*.dsf
+*.ape
+*.sd2
+
+# --- REAPER: project files & auto-backups ---
+# (projects embed commercial SSD5 groove MIDI, plugin state and local paths)
+*.rpp
+*.rpp-bak
+*.RPP-bak
+*.reapeaks
+Backups/
+
+# --- Python ---
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
