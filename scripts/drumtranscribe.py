@@ -169,6 +169,14 @@ def velocity_of(prom: float) -> int:
     return int(np.clip(45 + 70 * prom, 30, 127))
 
 
+def grid_phase(events: list[tuple[float, int, int]], grid: float) -> float:
+    """Circular mean of hit positions modulo the grid, in grid units."""
+    if not events:
+        return 0.0
+    ang = np.array([2.0 * np.pi * ((t / grid) % 1.0) for t, _n, _v in events])
+    return float(np.arctan2(np.sin(ang).mean(), np.cos(ang).mean()) / (2.0 * np.pi)) % 1.0
+
+
 def transcribe(audio: str, *, bpm: float | None, quantize: bool,
                sens: float, start: float | None, end: float | None) -> dict:
     mono, sr = load_mono(audio, start, end)
@@ -211,16 +219,23 @@ def transcribe(audio: str, *, bpm: float | None, quantize: bool,
             events.append((t, note, velocity_of(ph)))
 
     far = 0
-    if quantize:
+    if quantize and events:
         grid = 60.0 / use_bpm / 4.0
+        # real recordings are not phase-locked to t=0: align the 16th grid to the
+        # circular mean of the hit positions before snapping
+        phase = grid_phase(events, grid)
+        far = 0
         snapped: dict[tuple[int, int], int] = {}
         for t, note, vel in events:
-            slot = round(t / grid)
-            if abs(slot * grid - t) > 0.35 * grid:
-                far += 1
+            pos = t / grid - phase
+            slot = round(pos)
+            if abs(slot - pos) > 0.35:
+                far += 1  # off-grid: in a mix this is usually guitar / vocal, drop it
+                continue
             key = (slot, note)
             snapped[key] = max(snapped.get(key, 0), vel)
-        events = [(slot * grid, note, vel) for (slot, note), vel in snapped.items()]
+        events = [(max(0.0, (slot + phase) * grid), note, vel)
+                  for (slot, note), vel in snapped.items()]
     events.sort()
 
     counts = {note: sum(1 for _t, n, _v in events if n == note) for note in sorted(GM_CHAR)}
@@ -233,9 +248,10 @@ def transcribe(audio: str, *, bpm: float | None, quantize: bool,
 
 def fmt_grid(events: list[tuple[float, int, int]], bpm: float, bars: int) -> str:
     grid = 60.0 / bpm / 4.0
+    phase = grid_phase(events, grid)
     cells: dict[int, list[str]] = {}
     for t, note, _vel in events:
-        slot = round(t / grid)
+        slot = round(t / grid - phase)
         if 0 <= slot < bars * 16:
             cells.setdefault(slot, []).append(GM_CHAR.get(note, "?"))
     lines = []
@@ -313,8 +329,8 @@ def main() -> int:
     print(f"hits: kick {c.get(36, 0)} | snare {c.get(38, 0)} | closed hat {c.get(42, 0)}"
           f" | open hat {c.get(46, 0)} | total {total}")
     if not a.no_quantize:
-        print(f"quantized to 16ths; {res['far_from_grid']} hits were far off the grid"
-              " (bad estimate? pass --bpm or --no-quantize)")
+        print(f"quantized to 16ths; dropped {res['far_from_grid']} hits too far off the grid"
+              " (bad estimate? pass --bpm, or --no-quantize to keep them)")
     print(f"wrote: {out}  (SMF format 0, channel 10, notes 36/38/42/46)")
     print(fmt_grid(res["events"], res["bpm"], a.bars))
     return 0

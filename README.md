@@ -134,8 +134,10 @@ you can drop onto the `Drums` track in place of an SSD5 groove:
 How it works: log-STFT, per-band spectral flux (kick 30–130 Hz, snare shell
 150–400 Hz, snare crack 1.5–5 kHz, hat 7–16 kHz) proposes onset candidates;
 each onset is classified by its per-band energy jump (dB), hits are snapped to
-a 16th grid at the estimated (or given) tempo, and the note-ons are written as
-a format-0 SMF on channel 10 by a stdlib writer (no `mido` needed). Output
+a 16th grid at the estimated (or given) tempo (the grid is phase-aligned to the
+hits, so it does not have to start at t=0; onsets more than 0.35 of a 16th off
+the grid are dropped as guitar/vocal noise), and the note-ons are written as a
+format-0 SMF on channel 10 by a stdlib writer (no `mido` needed). Output
 defaults to `scratch/<name>.drums.mid` (gitignored) and a text grid of the
 first bars is printed so you can eyeball the pattern.
 
@@ -145,11 +147,14 @@ section, `--sensitivity` (0.30 default), `--out`, `--bars`.
 
 It is a heuristic, not a model trained on drums: validated on a synthetic
 160 BPM test loop (kick/snare/8th hats/open hats, ground truth known) it
-recovers kick 12/12, snare 8/8, open hat 2/2 and closed hats 28/30 with no
-false hits when given `--bpm 160`. On dense full mixes bass and distorted
-guitars leak into the kick and snare bands, so expect noise; clean the MIDI
-up in REAPER's MIDI editor. For simply feeding the tone loop, an SSD5 groove
-or a hand-drawn pattern will usually beat it.
+recovers kick 12/12, snare 8/8, open hat 2/2 and closed hats 29/30 with no
+false hits when given `--bpm 160` (overall P 1.00 / R 0.98; the automatic
+tempo estimate also lands on 160.25). On a 20 s excerpt of a dense commercial
+full mix (Green Day, "Holiday", whose drum grid measures 146.6 BPM) it yields
+123 on-grid hits — kick 53, snare 36, hats 34 — after dropping 26 off-grid
+onsets traced to guitars/vocals; the beat grid comes out right but individual
+hits still need cleaning in REAPER's MIDI editor. For simply feeding the tone
+loop, an SSD5 groove or a hand-drawn pattern will usually beat it.
 
 ## Using a different reference
 
