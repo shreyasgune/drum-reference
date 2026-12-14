@@ -27,6 +27,9 @@
 *.reapeaks
 Backups/
 
+# --- MIDI: SSD5 grooves and transcriptions of commercial songs stay local ---
+*.mid
+
 # --- Python ---
 .venv/
 __pycache__/

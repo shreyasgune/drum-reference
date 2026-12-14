@@ -28,7 +28,8 @@ Giving a sample and getting a reference drum sound to match the tone of your fav
 Tracked: the cleaned project template `gh-tone.RPP`, the scripts, docs and the
 measurement/validation text files. **Not tracked** (see `.gitignore`): all raw
 audio (`*.wav`, `*.mp3`, `*.flac`, …), your own projects and REAPER auto-backups
-(`*.rpp` other than the template, `Backups/`), renders, `.venv/`.
+(`*.rpp` other than the template, `Backups/`), renders, `.venv/`, transcribed
+MIDI (`*.mid`).
 
 ## Layout
 
@@ -40,6 +41,7 @@ scripts/
   gh-tone-chain.lua    ReaScript: (re)builds the whole chain from tables
   tune.py              closed loop: chain -> render -> measure -> adjust -> repeat
   analyze.py           audio profile + comparison (bands, tilt, stereo, transients)
+  drumtranscribe.py    audio -> GM drum MIDI (kick/snare/hats), heuristic
   match_eq.lua         state file written by tune.py (9 bus EQ gains, limiter drive)
   _cli_quit.lua        helper used by headless runs only
   dev/                 probes used to map ReaPlugs normalized params -> real units
@@ -118,6 +120,36 @@ error, and repeats. On the template's SSD5 groove vs. a 6 s reference drum loop
 
 Tuner constants (`tune.py`): 8 max iterations, 1.5 dB band tol, 0.7 dB LUFS
 tol, ±14 dB band-gain clamp, 0.9 damping, limiter threshold clamp −26…−0.1 dB.
+
+## Drum transcription (optional)
+
+`scripts/drumtranscribe.py` turns audio (a full song or a loop) into a
+GM-percussion MIDI file — kick 36, snare 38, closed hat 42, open hat 46 — that
+you can drop onto the `Drums` track in place of an SSD5 groove:
+
+```
+.venv/bin/python scripts/drumtranscribe.py /path/to/song.mp3 --bpm 158
+```
+
+How it works: log-STFT, per-band spectral flux (kick 30–130 Hz, snare shell
+150–400 Hz, snare crack 1.5–5 kHz, hat 7–16 kHz) proposes onset candidates;
+each onset is classified by its per-band energy jump (dB), hits are snapped to
+a 16th grid at the estimated (or given) tempo, and the note-ons are written as
+a format-0 SMF on channel 10 by a stdlib writer (no `mido` needed). Output
+defaults to `scratch/<name>.drums.mid` (gitignored) and a text grid of the
+first bars is printed so you can eyeball the pattern.
+
+Options: `--bpm` (recommended for steady tempos — the autocorrelation estimate
+can land on half/double time), `--no-quantize`, `--start/--end` to slice a
+section, `--sensitivity` (0.30 default), `--out`, `--bars`.
+
+It is a heuristic, not a model trained on drums: validated on a synthetic
+160 BPM test loop (kick/snare/8th hats/open hats, ground truth known) it
+recovers kick 12/12, snare 8/8, open hat 2/2 and closed hats 28/30 with no
+false hits when given `--bpm 160`. On dense full mixes bass and distorted
+guitars leak into the kick and snare bands, so expect noise; clean the MIDI
+up in REAPER's MIDI editor. For simply feeding the tone loop, an SSD5 groove
+or a hand-drawn pattern will usually beat it.
 
 ## Using a different reference
 
