@@ -1,5 +1,7 @@
 -- probe: discover ReaPlugs parameter names/ranges. Runs on a temp track, never saves.
-local f = io.open("/Users/sgune/Music/gh-tone/scratch/fxparams.txt", "w")
+local D = (debug.getinfo(1, "S").source or ""):sub(2):match("^(.*)[/\\][^/\\]*$") or "."
+local ROOT = D:match("^(.*)[/\\][^/\\]*$"):match("^(.*)[/\\][^/\\]*$") or ".."
+local f = io.open(ROOT .. "/scratch/fxparams.txt", "w")
 local function w(...)
   local args = { ... }
   for i = 1, #args do f:write(tostring(args[i])) end

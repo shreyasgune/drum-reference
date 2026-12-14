@@ -1,5 +1,7 @@
 -- probe: verify CLI-launched ReaScript can inspect the project, then quit
-local f = io.open("/Users/sgune/Music/gh-tone/scratch/probe.txt", "w")
+local D = (debug.getinfo(1, "S").source or ""):sub(2):match("^(.*)[/\\][^/\\]*$") or "."
+local ROOT = D:match("^(.*)[/\\][^/\\]*$"):match("^(.*)[/\\][^/\\]*$") or ".."
+local f = io.open(ROOT .. "/scratch/probe.txt", "w")
 local function w(...)
   local args = { ... }
   for i = 1, #args do f:write(tostring(args[i])) end

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """One-off: remove the placeholder MIDI item from gh-tone.RPP and set render paths."""
+import sys
 from pathlib import Path
 
-p = Path("/Users/sgune/Music/gh-tone/gh-tone.RPP")
+p = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent.parent / "gh-tone.RPP"
 lines = p.read_text().splitlines()
 
 item_lines = [i for i, l in enumerate(lines) if l.strip() == "<ITEM"]
@@ -18,7 +19,7 @@ for start in reversed(item_lines):
     del lines[start:end + 1]
 
 text = "\n".join(lines) + "\n"
-text = text.replace('  RENDER_FILE ""', '  RENDER_FILE "/Users/sgune/Music/gh-tone/render"', 1)
+text = text.replace('  RENDER_FILE ""', '  RENDER_FILE "render"', 1)
 text = text.replace('  RENDER_PATTERN ""', '  RENDER_PATTERN "gh-tone-mix"', 1)
 p.write_text(text)
 print("remaining ITEM tags:", text.count("<ITEM"), "| lines:", text.count("\n"))

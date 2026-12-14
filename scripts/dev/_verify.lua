@@ -1,5 +1,7 @@
 -- verify: dump track/FX state of the loaded project (read-only)
-local f = io.open("/Users/sgune/Music/gh-tone/scratch/verify.txt", "w")
+local D = (debug.getinfo(1, "S").source or ""):sub(2):match("^(.*)[/\\][^/\\]*$") or "."
+local ROOT = D:match("^(.*)[/\\][^/\\]*$"):match("^(.*)[/\\][^/\\]*$") or ".."
+local f = io.open(ROOT .. "/scratch/verify.txt", "w")
 for i = 0, reaper.CountTracks(0) - 1 do
   local tr = reaper.GetTrack(0, i)
   local _, tn = reaper.GetTrackName(tr)

@@ -5,12 +5,37 @@ Giving a sample and getting a reference drum sound to match the tone of your fav
 > Proof of concept: a closed-loop REAPER pipeline that programmatically applies an
 > EQ/comp drum-mix chain to an SSD5 multitrack project, renders it headlessly, and
 > numerically drives the result toward a reference drum recording.
-> Raw audio (`*.wav`, `*.mp3`, …) and REAPER projects are intentionally **not**
-> committed (see `.gitignore`); keep your reference clip and renders locally.
+
+## Requirements
+
+- **REAPER 7.x** (tested on 7.86; the macOS path is auto-detected, override with
+  `REAPER_BIN=/path/to/REAPER`). No SWS/extension packs needed.
+- **Steven Slate Drums 5** (`SSDSampler5` VST3i, 48-out) installed — the
+  project's `Drums` track instantiates it. Without SSD5 the project still
+  opens, but the Drums track stays silent. No SSD5 kit or groove is bundled:
+  load any kit and drag a groove from your SSD5 groove library onto the
+  `Drums` track (`gh-tone.RPP` ships with routing and FX chain only, no MIDI).
+- **Python 3.11+** (tested 3.13) and the packages in `requirements.txt`:
+
+  ```
+  cd drum-reference
+  uv venv                              # or: python3 -m venv .venv
+  uv pip install -r requirements.txt   # or: .venv/bin/pip install -r requirements.txt
+  ```
+
+## What is in git
+
+Tracked: the cleaned project template `gh-tone.RPP`, the scripts, docs and the
+measurement/validation text files. **Not tracked** (see `.gitignore`): all raw
+audio (`*.wav`, `*.mp3`, `*.flac`, …), your own projects and REAPER auto-backups
+(`*.rpp` other than the template, `Backups/`), renders, `.venv/`.
 
 ## Layout
 
 ```
+gh-tone.RPP            REAPER project template: SSD5 -> 16 mic tracks -> DRUM BUS -> master
+                       (routing + FX prebuilt, no MIDI groove, relative render path)
+requirements.txt       Python deps for analyze.py / tune.py
 scripts/
   gh-tone-chain.lua    ReaScript: (re)builds the whole chain from tables
   tune.py              closed loop: chain -> render -> measure -> adjust -> repeat
@@ -26,8 +51,8 @@ scratch/
   tuned-match_eq.lua   bus-EQ state from that run
 ```
 
-Local-only (gitignored): `gh-tone.RPP` (REAPER project with the SSD5 groove),
-`render/*.wav`, `scratch/ab-dry.wav` / `scratch/ab-tuned.wav`, `.venv/`.
+Local-only (gitignored): renders (`render/*.wav`), A/B scratch audio, your own
+saved copies of the project, `.venv/`.
 
 ## Signal flow in the project
 
@@ -52,8 +77,10 @@ REAPER is driven entirely from the command line: Lua scripts passed as extra
 arguments (`REAPER -nosplash proj.rpp script.lua ...`), then a headless render
 with `-renderproject`. No GUI clicking required.
 
-1. Open your REAPER project, load an SSD5 groove, drag it in, save.
-2. Render (project is preset to `render/gh-tone-mix.wav`, WAV 24-bit).
+1. Open `gh-tone.RPP` in REAPER (pick a kit in SSD5 if prompted), load a groove
+   from the SSD5 groove library, drag it onto the `Drums` track, save.
+2. Render (the project is preset to `render/gh-tone-mix.wav` relative to its
+   own folder, WAV 24-bit, entire project — the `render/` dir is created).
 3. Run the loop (REAPER closed):
 
    ```
@@ -71,8 +98,7 @@ Single-shot analysis:
 .venv/bin/python scripts/analyze.py compare <candidate.wav> <reference.mp3>
 ```
 
-Requires Python 3.11+ with `numpy scipy librosa soundfile pyloudnorm lupa`
-(e.g. `uv venv && uv pip install numpy scipy librosa soundfile pyloudnorm lupa`).
+Installing Python deps: see Requirements above (`pip install -r requirements.txt`).
 
 ## Closed-loop tuning — validated run
 

@@ -6,8 +6,18 @@
 -- or headless:
 --   REAPER -nosplash project.rpp gh-tone-chain.lua _cli_quit.lua
 
-local ROOT = "/Users/sgune/Music/gh-tone"
-local logf = io.open(ROOT .. "/scripts/chain-run.log", "w")
+-- Resolve paths from this script's own location so the chain works from any
+-- checkout: <repo>/scripts/gh-tone-chain.lua -> SCRIPTS = <repo>/scripts
+local function script_dir()
+  local src = debug.getinfo(1, "S").source or ""
+  if src:sub(1, 1) == "@" then
+    local p = src:sub(2):match("^(.*)[/\\][^/\\]*$")
+    if p then return p end
+  end
+  return "."
+end
+local SCRIPTS = script_dir()
+local logf = io.open(SCRIPTS .. "/chain-run.log", "w")
 local function log(...)
   local args = { ... }
   for i = 1, #args do logf:write(tostring(args[i])) end
@@ -198,7 +208,7 @@ local MATCH_BANDS = { 40, 85, 160, 350, 700, 1400, 2800, 5600, 11000 }
 -- ---------------------------------------------------------------------------
 -- optional reference-match state written by scripts/tune.py
 local match = { gains = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }, vol_db = 0 }
-local ok, res = pcall(dofile, ROOT .. "/scripts/match_eq.lua")
+local ok, res = pcall(dofile, SCRIPTS .. "/match_eq.lua")
 if ok and type(res) == "table" and type(res.gains) == "table" and #res.gains == #MATCH_BANDS then
   match = res
   log("match_eq.lua loaded")

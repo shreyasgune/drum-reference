@@ -18,8 +18,10 @@
 *.sd2
 
 # --- REAPER: project files & auto-backups ---
-# (projects embed commercial SSD5 groove MIDI, plugin state and local paths)
+# (your own projects embed commercial SSD5 groove MIDI and local paths;
+#  only the cleaned template gh-tone.RPP is tracked)
 *.rpp
+!gh-tone.RPP
 *.rpp-bak
 *.RPP-bak
 *.reapeaks

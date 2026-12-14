@@ -11,14 +11,22 @@ Defaults: scratch/tune.RPP, ~/Downloads/muzak.mp3, scratch/tune-mix.wav
 """
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import analyze
 
-ROOT = Path("/Users/sgune/Music/gh-tone")
-REAPER = "/Applications/REAPER.app/Contents/MacOS/REAPER"
+ROOT = Path(__file__).resolve().parent.parent
+_MAC_REAPER = "/Applications/REAPER.app/Contents/MacOS/REAPER"
+REAPER = (
+    os.environ.get("REAPER_BIN")
+    or (_MAC_REAPER if Path(_MAC_REAPER).exists() else None)
+    or shutil.which("reaper")
+    or _MAC_REAPER
+)
 BANDS = [f"{lo}-{hi}" for lo, hi in analyze.BANDS]
 MAX_ITERS = 8
 BAND_TOL = 1.5      # dB, max |residual| per band to call it converged
@@ -79,7 +87,7 @@ def render(project: Path) -> None:
 
 def main() -> int:
     project = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "scratch" / "tune.RPP"
-    reference = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("/Users/sgune/Downloads/muzak.mp3")
+    reference = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home() / "Downloads" / "muzak.mp3"
     rendered = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / "scratch" / "tune-mix.wav"
     match_file = ROOT / "scripts" / "match_eq.lua"
 
